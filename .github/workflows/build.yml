@@ -1,0 +1,68 @@
+name: cas-sukisu-nova
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            zip unzip curl wget git python3 python-is-python3 cpio ccache
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h /
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ github.run_id }}
+          restore-keys: |
+            ccache-
+
+      - name: Clone kernel source
+        run: |
+          git clone --depth 1 -b android15-lineage22-mod \
+            https://github.com/liyafe1997/kernel_xiaomi_sm8250_mod.git kernel
+          git -C kernel log --oneline -1
+
+      - name: Fetch proton-clang
+        run: |
+          mkdir -p "$HOME/proton-clang"
+          cd "$HOME/proton-clang"
+          curl -L --retry 5 --retry-all-errors -o pc.zip \
+            https://github.com/kdrag0n/proton-clang/archive/refs/tags/20210522.zip
+          unzip -q pc.zip
+          "$HOME/proton-clang/proton-clang-20210522/bin/clang" --version | head -2
+
+      - name: Integrate SukiSU Nova
+        run: bash scripts/integrate.sh
+
+      - name: Build kernel and pack AnyKernel3
+        run: bash scripts/build.sh
+
+      - name: Upload flashable zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: cas-sukisu-nova-anykernel3
+          path: kernel/*.zip
+          if-no-files-found: error
+          retention-days: 14
