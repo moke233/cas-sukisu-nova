@@ -1,0 +1,27 @@
+name: probe-config
+
+on:
+  push:
+    branches: [probe]
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq build-essential bc bison flex libssl-dev libelf-dev
+      - name: probe
+        run: |
+          set -x
+          git clone --depth 1 -b android15-lineage22-mod https://github.com/liyafe1997/kernel_xiaomi_sm8250_mod.git kernel
+          cd kernel
+          SYMS='CONFIG_ARM64=|CONFIG_I2C=|CONFIG_MMC=|CONFIG_USB=|CONFIG_PINCTRL=|CONFIG_SPI=|CONFIG_REGULATOR=|CONFIG_TOUCHSCREEN_ST=|CONFIG_TOUCHSCREEN_ST_FTS_V521=|CONFIG_CHARGER_BQ25790=|CONFIG_CHARGER_BQ25790_CAS=|CONFIG_WATCHDOG_MAX28200=|CONFIG_WATCHDOG_MAX28200_CAS=|CONFIG_MACH_XIAOMI_CAS=|CONFIG_QPNP_SMB5_CAS=|CONFIG_SECURITY_SELINUX=|CONFIG_KALLSYMS=|CONFIG_XIAOMI_MIUI=|CONFIG_SCSI=|CONFIG_BLK_DEV_SD=|CONFIG_EXT4_FS=|CONFIG_OVERLAY_FS=|CONFIG_ASHMEM=|CONFIG_ANDROID_BINDER_IPC=|CONFIG_ION=|CONFIG_DRM=|CONFIG_FB=|CONFIG_SERIAL_MSM_GENI=|CONFIG_QCOM_GENI_SE=|CONFIG_CFG80211=|CONFIG_WLAN=|CONFIG_MMC_SDHCI=|CONFIG_SDCARD_FS=|CONFIG_NETFILTER=|CONFIG_BINFMT_ELF='
+          for t in cas_defconfig cas_stock-defconfig; do
+            echo "##### $t"
+            make -s ARCH=arm64 O=out_$t $t >/dev/null 2>&1 || echo "make $t FAILED"
+            for s in $SYMS; do grep -E "^$s" out_$t/.config || echo "MISSING $s"; done
+            echo "y_count=$(grep -c '=y$' out_$t/.config)"
+            echo "lines=$(wc -l < out_$t/.config)"
+          done
