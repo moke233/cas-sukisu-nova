@@ -87,13 +87,14 @@ sed -i 's/\/\/39 01 00 00 01 00 03 51 03 FF/39 01 00 00 01 00 03 51 03 FF/g' ${d
 sed -i 's/\/\/39 01 00 00 11 00 03 51 03 FF/39 01 00 00 11 00 03 51 03 FF/g' ${dts_source}/dsi-panel-j2-p2-1-38-0c-0a-dsc-cmd.dtsi
 
 # ---------------------------------------------------------------------------
-# Configuration: full stock MIUI defconfig as base + maintainer fragment
+# Configuration: the maintainer's cas_defconfig is self-contained on arm64
+# (ARM64/I2C/USB/MMC/etc. default to y for this platform), and it selects the
+# _CAS driver variants instead of the generic ones. Merging it with the stock
+# MIUI defconfig would enable both driver sets and produce duplicate symbols.
 # ---------------------------------------------------------------------------
 echo "== generating .config =="
 rm -rf out
-mkdir -p out
-cat "arch/arm64/configs/${DEVICE}_stock-defconfig" "arch/arm64/configs/${DEVICE}_defconfig" > out/.config
-make "${MAKE_COMMON[@]}" olddefconfig
+make "${MAKE_COMMON[@]}" "${DEVICE}_defconfig"
 
 scripts/config --file out/.config \
 	--set-str STATIC_USERMODEHELPER_PATH /system/bin/micd \
